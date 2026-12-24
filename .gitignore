@@ -1,5 +1,0 @@
-# This repository is public: never commit tax data.
-*.xlsx
-*.csv
-*.pdf
-*.local.json
