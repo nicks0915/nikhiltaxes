@@ -35,6 +35,9 @@ const m = build([
   tab(2026, { date: '2026-03-01', heater: 900, feb: '', note: o2note, box14: 49000, interest: 900 }),
 ]);
 const [now, before] = m.years;
+assert.deepStrictEqual(now.checks, []); // filed tabs are not reviewed
+now.checks = ctx.runChecks(now, before);
+before.checks = JSON.parse(JSON.stringify(ctx.runChecks(before)));
 assert.strictEqual(now.tab, 'Tax 2026');
 assert.strictEqual(now.taxYear, 2025);
 assert.deepStrictEqual(now.ledger.map(e => e.amount), [30, 900]);
@@ -44,7 +47,7 @@ assert.strictEqual(now.rentals[0].propertyTax, -100);
 const titles = now.checks.map(c => c.title).join('\n');
 [/Rent noted/, /1 expenses are dated outside 2025/, /box 14 does not match/, /without a receipt/, /interest up 80%/, /RRSP amounts/]
   .forEach(re => assert.match(titles, re));
-assert.deepStrictEqual(before.checks.map(c => c.title), ['Claimed without a receipt', 'RRSP amounts are not typed in']);
+assert.deepStrictEqual([...before.checks.map(c => c.title)], ['Claimed without a receipt', 'RRSP amounts are not typed in']);
 assert.strictEqual(ctx.tabYear('Tax 2027-ref'), 0);
 
 // Preparing the next year, end to end

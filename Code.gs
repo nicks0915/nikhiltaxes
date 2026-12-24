@@ -142,7 +142,7 @@ function money(n) {
 
 function buildModel(tabs) {
   const years = tabs.map(parseTab).sort((a, b) => b.filed - a.filed);
-  years.forEach((y, i) => { y.checks = runChecks(y, years[i + 1]); });
+  years.forEach((y, i) => { y.checks = y.draft ? runChecks(y, years[i + 1]) : []; });
   if (years.length && years[0].draft) {
     const of = y => y && tabs.find(t => t.name === y.tab);
     years[0].questions = buildQuestions(of(years[0]), of(years[1]));
@@ -264,7 +264,7 @@ function parseRental(s) {
 
 // ---------------------------------------------------------------- checks
 
-/** Automatic review of one tab; prev is the tab before it, if any. */
+/** Automatic review of the tab being prepared. Filed tabs are reference only and are not reviewed. */
 function runChecks(y, prev) {
   const out = [];
   const add = (level, title, detail) => out.push({ level: level, title: title, detail: detail });
@@ -391,31 +391,31 @@ const RENT_COLS = [1, 2, 3], RENT_PAID = 4, RENT_NOTE = 5;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const YES_NO = ['Yes', 'No', 'N/A'];
 
-/** [question, type] asked once for each person. N is the filing year, Y the tax year. */
+/** [question, type, where to find it] asked once for each person. N is the filing year, Y the tax year. */
 const PERSON_QUESTIONS = [
-  ['RRSP deduction limit on the latest notice of assessment', 'money'],
-  ['RRSP contributed from March to December Y', 'money'],
-  ['RRSP contributed in the first 60 days of N', 'money'],
-  ['Required Home Buyers\' Plan repayment on the notice of assessment', 'money'],
-  ['Signed T2200 received for home office?', 'yesno'],
+  ['RRSP deduction limit on the latest notice of assessment', 'money', 'CRA My Account, or last year\'s notice of assessment'],
+  ['RRSP contributed from March to December Y', 'money', 'Contribution receipts from each provider, added together'],
+  ['RRSP contributed in the first 60 days of N', 'money', 'Separate receipts, usually sent in March'],
+  ['Required Home Buyers\' Plan repayment on the notice of assessment', 'money', 'CRA My Account'],
+  ['Signed T2200 received for home office?', 'yesno', 'Ask your employer\'s HR or payroll'],
 ];
 const HOUSEHOLD_QUESTIONS = [
-  ['Is all rent received in Y entered, including cash?', 'yesno'],
+  ['Is all rent received in Y entered, including cash?', 'yesno', 'Bank deposits, e-transfers and cash records'],
   ['Did any address, ownership share, marital status or dependant change in Y?', 'text'],
-  ['Was any property bought, sold or refinanced in Y? If you borrowed more, what was it used for?', 'text'],
+  ['Was any property bought, sold or refinanced in Y? If you borrowed more, what was it used for?', 'text', 'Lender letters. Include penalties and fees'],
   ['Did either mortgage change lender in Y? If so, is interest from both lenders included?', 'text'],
-  ['Any new appliance, furnace or equipment over $500 in Y? List each one', 'text'],
-  ['Does the property tax figure exclude water, sewer and garbage?', 'yesno'],
-  ['Is there a mileage log for rental travel?', 'yesno'],
+  ['Any new appliance, furnace or equipment over $500 in Y? List each one', 'text', 'Give price, date and which rental. Do not also add it as an expense until its treatment is decided'],
+  ['Does the property tax figure exclude water, sewer and garbage?', 'yesno', 'The property tax and utility bills'],
+  ['Is there a mileage log for rental travel?', 'yesno', 'Date, purpose and distance of each trip'],
   ['Who contributed the money in joint accounts? Give the percentage for each person', 'text'],
-  ['Child care or day camp costs in Y, with receipts', 'money'],
-  ['Medical and dental costs not covered by insurance in Y', 'money'],
-  ['Did either of you sell shares, funds or crypto in Y?', 'yesno'],
+  ['Child care or day camp costs in Y, with receipts', 'money', 'Enter 0 if none'],
+  ['Medical and dental costs not covered by insurance in Y', 'money', 'Pharmacy, dental and insurer year-end statements'],
+  ['Did either of you sell shares, funds or crypto in Y?', 'yesno', 'T5008 slips and trading statements'],
   ['Did foreign property cost more than $100,000 in total at any time in Y?', 'yesno'],
   ['FHSA, tuition or moving expenses to claim?', 'text'],
   ['Has the CRA reassessed, or have you adjusted, an earlier return?', 'text'],
 ];
-const NOTES_HEAD = 'Notes';
+const NOTES_HEAD = 'Where to find it';
 
 function monthName(v) { const m = /^\d{4}-(\d\d)/.exec(text(v)); return m ? MONTHS[m[1] - 1] : text(v); }
 function unitName(header) { return text(header).split('(')[0].replace(/\s+/g, ' ').trim(); }
@@ -513,8 +513,8 @@ function planNextTab(tab) {
   const line = (a, b, c, d) => { [a, b, c, d].forEach((v, i) => set(n, i, v)); n++; };
   const fill = q => q.replace(/\bN\b(?!\/)/g, filed).replace(/\bY\b/g, filed - 1);
   line('Filing questions', 'Answer', 'Type', NOTES_HEAD);
-  people.forEach(p => PERSON_QUESTIONS.forEach(q => line(p.name + ': ' + fill(q[0]), '', q[1], '')));
-  HOUSEHOLD_QUESTIONS.forEach(q => line(fill(q[0]), '', q[1], ''));
+  people.forEach(p => PERSON_QUESTIONS.forEach(q => line(p.name + ': ' + fill(q[0]), '', q[1], q[2] || '')));
+  HOUSEHOLD_QUESTIONS.forEach(q => line(fill(q[0]), '', q[1], q[2] || ''));
   if (old) for (const end = old.rows[old.rows.length - 1].n; n <= end;) line('', '', '', '');
   return ops;
 }
@@ -536,12 +536,12 @@ function buildQuestions(cur, prev) {
     const items = [];
     entries.forEach(e => {
       const old = before.rows[e.key];
-      const ask = (col, type, label, required) => {
+      const ask = (col, type, label, required, hint) => {
         const value = e.full[col] === undefined ? '' : e.full[col];
         const last = old && old.full[col] !== undefined ? old.full[col] : '';
         items.push({
           row: e.n, col: col, type: type, rowLabel: e.label, colLabel: label, value: value, last: last,
-          required: required, vacant: type === 'rent' && isVacant(s, { c: e.full }, col),
+          required: required, hint: hint || '', vacant: type === 'rent' && isVacant(s, { c: e.full }, col),
         });
       };
       if (s.kind === 'slips') {
@@ -551,7 +551,7 @@ function buildQuestions(cur, prev) {
         RENT_COLS.forEach(c => { if (text(head[c])) ask(c, 'rent', unitName(head[c]), true); });
         ask(RENT_PAID, 'paid', 'How paid', true);
       } else if (s.kind === 'questions') {
-        ask(1, text(e.full[2]) || 'text', 'Answer', true);
+        ask(1, text(e.full[2]) || 'text', 'Answer', true, text(e.full[3]));
       } else {
         const oldCols = old ? amountCols(old) : [], cols = amountCols(e).concat(oldCols);
         if (s.kind === 'utilities' && /^[A-Z][a-z]{2}$/.test(e.label)) {

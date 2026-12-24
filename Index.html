@@ -67,9 +67,9 @@ function show(v) {
   view = v;
   const items = [['prepare', 'Prepare ' + prepYear()], ['compare', 'Compare years']]
     .concat(model.years.map(y => [y.tab, y.tab]))
-    .concat([['checks', 'Checks'], ['claude', 'Copy for Claude']]);
+    .concat([['claude', 'Copy for Claude']]);
   nav.innerHTML = items.map(i => '<button data-v="' + esc(i[0]) + '"' + (i[0] === v ? ' aria-current="page"' : '') + '>' + esc(i[1]) + '</button>').join('');
-  main.innerHTML = v === 'prepare' ? prepare() : v === 'compare' ? compare() : v === 'checks' ? checks() : v === 'claude' ? claude() : year(model.years.find(y => y.tab === v));
+  main.innerHTML = v === 'prepare' ? prepare() : v === 'compare' ? compare() : v === 'claude' ? claude() : year(model.years.find(y => y.tab === v));
 }
 
 function prepYear() { const y = model.years[0]; return 'Tax ' + (y.draft ? y.filed : y.filed + 1); }
@@ -109,8 +109,9 @@ function field(q) {
   const at = ' data-r="' + q.row + '" data-c="' + q.col + '" aria-label="' + esc(q.rowLabel + ', ' + q.colLabel) + '"' + (isOpen(q) ? ' class="open"' : '');
   const input = CHOICES[q.type] ? '<select' + at + '><option></option>' + CHOICES[q.type].map(o => '<option' + (o === q.value ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>'
     : '<input' + at + (q.type === 'text' ? '' : ' inputmode="decimal"') + ' value="' + esc(q.value) + '">';
+  const hint = q.hint ? '<small>' + esc(q.hint) + '</small>' : '';
   const last = q.last !== '' ? '<small>Last year: ' + esc(fmt(q.last)) + '</small>' : '';
-  return input + (q.type === 'rent' ? (q.vacant ? '<small>Vacant</small>' : '<button class="link" type="button" data-vacant="1">Vacant</button>') : '') + last +
+  return input + (q.type === 'rent' ? (q.vacant ? '<small>Vacant</small>' : '<button class="link" type="button" data-vacant="1">Vacant</button>') : '') + last + hint +
     (/^Status, /.test(q.colLabel) ? '<small>For ' + esc(q.colLabel.slice(8)) + '</small>' : '');
 }
 
@@ -174,7 +175,6 @@ function compare() {
 
 function year(y) {
   let h = '<h2>' + esc(y.tab) + ', covering ' + y.taxYear + '</h2>' +
-    (y.checks.length ? '<p>' + y.checks.length + ' things to check. <button class="act" data-v="checks">See checks</button></p>' : '') +
     '<input type="search" id="q" placeholder="Filter rows, e.g. furnace" aria-label="Filter rows">';
   y.sections.forEach(s => { h += '<section><h2>' + esc(s.title) + '</h2>' +
     (s.kind === 'refund' ? '<button class="act" id="reveal">' + (reveal ? 'Hide' : 'Show') + ' access codes</button>' : '') + table(s) + '</section>'; });
@@ -197,16 +197,11 @@ function table(s) {
 
 const LEVEL = {high: 'Fix', medium: 'Review', low: 'Tidy up'};
 const checkHtml = c => '<div class="check"><span class="lv ' + c.level + '">' + LEVEL[c.level] + '</span> <strong>' + esc(c.title) + '</strong><p>' + esc(c.detail) + '</p></div>';
-function checks() {
-  return model.years.map(y => '<h2>' + esc(y.tab) + ', covering ' + y.taxYear + '</h2>' + (y.checks.length ? y.checks.map(checkHtml).join('')
-    : '<p>Nothing flagged.</p>')).join('') + '<p class="dim">These are automatic checks on the spreadsheet, not tax advice.</p>';
-}
-
 function brief() {
   const latest = model.years[0], next = latest.draft ? latest.taxYear : latest.taxYear + 1;
   let t = '# Tax records\n\nI am preparing our Canadian tax returns for ' + next + ' (filed in ' + (next + 1) + '). Below are our records from earlier years. ' +
-    'Use them to list the slips, amounts and receipts I need for ' + next + ', compare the new figures with past years, and point out anything missing or unusual. ' +
-    'Do not assume last year\'s treatment was right: see the checks under each year.\n';
+    'Use them to list the slips, amounts and receipts I need for ' + next + ', compare the new figures with past years, and ask me about anything missing or unusual. ' +
+    'The earlier years show the layout and give figures to compare with. They have not been reviewed.\n';
   if (latest.draft) {
     const open = latest.questions.flatMap(g => g.items.filter(isOpen).map(q => '- ' + g.title + ': ' + q.rowLabel + ', ' + q.colLabel));
     t += '\n## Still unanswered for ' + next + '\n' + (open.join('\n') || 'Nothing.') + '\n';

@@ -4,7 +4,7 @@ A private Google Apps Script web app over yearly tax tabs in a Google Sheet:
 
 - **Prepare**: creates next year's tab with the same layout and formulas, then asks for every figure with last year's value beside it. Answers save to the sheet.
 - **Compare**: year-over-year figures for each person and rental.
-- **Checks**: automatic review of every tab, including rent of zero with no reason and receipts dated in the wrong year.
+- **Checks**: automatic review of the tab being prepared, including rent of zero with no reason and receipts dated in the wrong year. Filed tabs are reference only.
 - **Copy for Claude**: all years, checks and unanswered questions as text. Access codes are left out.
 
 This repository holds code only. **Never commit tax data here.**
